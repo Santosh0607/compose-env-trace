@@ -107,6 +107,10 @@ def compose(text):
             contents = token[1:-1] if len(token) >= 2 and token[0] == token[-1] == '"' else token
             ref = re.fullmatch(r"\$\{(" + KEY + r")\}", contents)
             if ref:
+                # Compose supplies the effective project name even without an
+                # explicit env file. Do not guess it or treat it as missing.
+                if ref[1] == "COMPOSE_PROJECT_NAME":
+                    refuse(where, "project-name interpolation is outside the simulation")
                 env[key] = Atom(n, "reference", ref[1])
             elif contents != token and re.fullmatch(LITERAL, contents):
                 env[key] = Atom(n, "literal", state(contents))

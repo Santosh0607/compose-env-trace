@@ -163,6 +163,57 @@ class CLI(unittest.TestCase):
             self.assertEqual(p.returncode,0)
             self.assertEqual(json.loads(p.stdout)["result"],"nonempty")
 
+    def test_compose_supplied_name_is_never_reported_as_missing(self):
+        # Even an unselected field must be checked: unsupported syntax declines
+        # the entire trace. Error locations are safe; path and values are not.
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / CANARY
+            for token in ("${COMPOSE_PROJECT_NAME}", '"${COMPOSE_PROJECT_NAME}"'):
+                project.write_text("services:\n  web:\n    image: busybox\n    environment:\n"
+                                   "      GROUP: " + token + "\n"
+                                   '      LABEL: "' + CANARY + '"\n')
+                for key in ("GROUP", "LABEL"):
+                    for fmt in ([], ["--json"]):
+                        with self.subTest(token=token, key=key, fmt=fmt):
+                            p = self.invoke([project, "web", key, *fmt])
+                            self.assertEqual((p.returncode, p.stdout), (2, ""))
+                            self.assertIn("compose:5", p.stderr)
+                            self.assertNotIn(CANARY, p.stderr)
+                            self.assertNotIn(str(project), p.stderr)
+
+    def test_explicit_project_name_input_cannot_make_a_reference_supported(self):
+        # A project name can depend on CLI options and normalization in addition
+        # to env-file / shell precedence. A supplied string is not proof.
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "compose.yaml"
+            inputs = Path(tmp) / CANARY
+            project.write_text("services:\n  web:\n    image: busybox\n    environment:\n"
+                               '      GROUP: "${COMPOSE_PROJECT_NAME}"\n')
+            for value in ("", CANARY):
+                inputs.write_text("COMPOSE_PROJECT_NAME=" + value + "\n")
+                for opt in ("--input", "--shell-snapshot"):
+                    with self.subTest(empty=not value, opt=opt):
+                        p = self.invoke([project, "web", "GROUP", opt, inputs, "--json"])
+                        self.assertEqual((p.returncode, p.stdout), (2, ""))
+                        self.assertIn("compose:5", p.stderr)
+                        self.assertNotIn(CANARY, p.stderr)
+                        self.assertNotIn(str(inputs), p.stderr)
+
+    def test_project_name_literal_and_ordinary_references_still_work(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "compose.yaml"
+            project.write_text("services:\n  web:\n    image: busybox\n    environment:\n"
+                               '      COMPOSE_PROJECT_NAME: "container-only"\n'
+                               '      GROUP: "${GROUP_NAME}"\n')
+            for key, state in (("COMPOSE_PROJECT_NAME", "nonempty"), ("GROUP", "empty")):
+                p = self.invoke([project, "web", key, "--json"], env={})
+                self.assertEqual(p.returncode, 0, p.stderr)
+                report = json.loads(p.stdout)
+                self.assertEqual(report["result"], state)
+                self.assertNotIn("container-only", p.stdout + p.stderr)
+                if key == "GROUP":
+                    self.assertEqual(report["interpolation"]["status"], "missing-input")
+
     def test_control_inputs_and_unsupported_image_rejected(self):
         for name in ["COMPOSE_FILE", "COMPOSE_ENV_FILES", "COMPOSE_PROFILES"]:
             with self.subTest(name=name), self.assertRaises(t.Declined):
