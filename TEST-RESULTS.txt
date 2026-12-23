@@ -1,0 +1,43 @@
+Python 3.12.16
+Synthetic fixtures only; original command: python3 -B -m unittest -v
+test_absent_runtime_never_loaded_automatically (test_trace.CLI.test_absent_runtime_never_loaded_automatically) ... ok
+test_cli_errors_do_not_echo_values_or_paths (test_trace.CLI.test_cli_errors_do_not_echo_values_or_paths) ... ok
+test_control_inputs_and_unsupported_image_rejected (test_trace.CLI.test_control_inputs_and_unsupported_image_rejected) ... ok
+test_directory_not_accepted_as_file (test_trace.CLI.test_directory_not_accepted_as_file) ... ok
+test_human_redaction (test_trace.CLI.test_human_redaction) ... ok
+test_json_no_external_env (test_trace.CLI.test_json_no_external_env) ... ok
+test_malformed_compose_does_not_echo_syntax_or_raw_line (test_trace.CLI.test_malformed_compose_does_not_echo_syntax_or_raw_line) ... ok
+test_serializable_and_crlf (test_trace.CLI.test_serializable_and_crlf) ... ok
+test_declared_empty_is_not_missing (test_trace.Trace.test_declared_empty_is_not_missing) ... ok
+test_duplicate_keys_are_not_guessed (test_trace.Trace.test_duplicate_keys_are_not_guessed) ... ok
+test_general_yaml_and_interpolation_fail_closed (test_trace.Trace.test_general_yaml_and_interpolation_fail_closed) ... ok
+test_indirect_name (test_trace.Trace.test_indirect_name) ... ok
+test_inputs_alone_do_not_enter_container (test_trace.Trace.test_inputs_alone_do_not_enter_container) ... ok
+test_last_supplied_interpolation_wins (test_trace.Trace.test_last_supplied_interpolation_wins) ... ok
+test_literal_and_empty (test_trace.Trace.test_literal_and_empty) ... ok
+test_missing_interpolation_beats_nonempty_runtime (test_trace.Trace.test_missing_interpolation_beats_nonempty_runtime) ... ok
+test_more_than_one_byte_state_never_saved (test_trace.Trace.test_more_than_one_byte_state_never_saved) ... ok
+test_other_unmodeled_project_structures (test_trace.Trace.test_other_unmodeled_project_structures) ... ok
+test_removing_redundant_mapping (test_trace.Trace.test_removing_redundant_mapping) ... ok
+test_reversed_files_rejected (test_trace.Trace.test_reversed_files_rejected) ... ok
+test_runtime_order_and_lines (test_trace.Trace.test_runtime_order_and_lines) ... ok
+test_shell_snapshot_wins_even_when_empty (test_trace.Trace.test_shell_snapshot_wins_even_when_empty) ... ok
+test_unsupported_dotenv_entries (test_trace.Trace.test_unsupported_dotenv_entries) ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 2.502s
+
+OK
+
+Default demo:
+web.MODE: empty (Compose inputs only)
+Winner: compose:8 (empty)
+Overrides: runtime[2]:1 (nonempty)
+Overrides: runtime[1]:1 (nonempty)
+Interpolation: missing from supplied inputs; substituted empty
+If the service env file should win, remove the redundant environment entry.
+
+Missing vs empty / explicit override trace:
+{"schema":1,"scope":"declared-compose-inputs-only","service":"web","key":"MODE","result":"nonempty","winner":{"source":"compose","line":8,"state":"nonempty","kind":"reference"},"shadowed":[{"source":"runtime[2]","line":1,"state":"nonempty"},{"source":"runtime[1]","line":1,"state":"nonempty"}],"interpolation":{"from":{"source":"shell-snapshot","line":1,"state":"nonempty"},"shadowed":[{"source":"input[1]","line":1,"state":"empty"}],"status":"resolved"}}
+
+Parity not verified: Docker Compose unavailable on this test host.

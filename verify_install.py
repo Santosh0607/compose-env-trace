@@ -1,0 +1,118 @@
+"""Offline build and installed-command smoke test. Requires setuptools and venv with pip."""
+import importlib.metadata as metadata
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import zipfile
+
+BASE = Path(__file__).resolve().parent
+VERSION = "0.1.3"
+MODULE = "compose_env_trace.py"
+EXAMPLES = ["compose.yaml", "base.env", "dev.env", "interpolation.env", "shell.txt"]
+SOURCES = [MODULE, "pyproject.toml", "README.md", "MANIFEST.in", "LICENSE", "CONTRIBUTING.md", "test_trace.py",
+           "test_parity.py", "parity.py", "verify_install.py", "TEST-RESULTS.txt",
+           "PARITY-RESULTS.txt"] + ["examples/" + n for n in EXAMPLES]
+ARTIFACTS = {"PKG-INFO", "setup.cfg", *{"compose_env_trace.egg-info/" + n for n in
+    ("PKG-INFO", "SOURCES.txt", "dependency_links.txt", "entry_points.txt", "top_level.txt")}}
+
+def run(args, cwd, env, rc=0):
+    r = subprocess.run([str(a) for a in args], cwd=cwd, env=env, capture_output=True, text=True)
+    if r.returncode != rc:
+        # The build only uses the checked-in code and invented fixtures. Do not dump streams:
+        # this test specifically checks the installed CLI's error redaction.
+        raise RuntimeError(f"unexpected status {r.returncode} (expected {rc}): {Path(args[0]).name}")
+    return r
+
+def require(value, label):
+    if not value:
+        raise AssertionError(label)
+    print("PASS", label)
+
+def verify(out):
+    out = out.resolve()
+    if not out.is_dir() or any(out.iterdir()):
+        raise ValueError("Choose an existing empty output directory")
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        src, restore, caller, home = [t / n for n in ("src","restore","caller","home")]
+        for p in (src,restore,caller,home): p.mkdir()
+        # Copy only the reviewed project inputs; add decoys inside this throwaway build tree.
+        for n in SOURCES:
+            (src/n).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(BASE/n, src/n)
+        marker = "TEST_ONLY_" + "PRIVATE_VALUE"
+        for n in (".env","examples/private.env","scratch-notes.txt","not_a_module_to_ship.py"):
+            (src/n).write_text("TOKEN=" + marker + "\n", encoding="utf-8")
+        env = {"PATH":os.defpath,"HOME":str(home),"PYTHONNOUSERSITE":"1",
+               "PIP_NO_INDEX":"1","PIP_DISABLE_PIP_VERSION_CHECK":"1","LANG":"C",
+               "SOURCE_DATE_EPOCH":"1704067200","TMPDIR":str(t)}
+        # Use the declared PEP 517 build hook without fetching an isolated build environment.
+        run([sys.executable,"-I","-c","import sys; from setuptools.build_meta import build_sdist; build_sdist(sys.argv[1])",out], src, env)
+        (sdist,) = out.glob("*.tar.gz")
+        with tarfile.open(sdist) as pkg:
+            members = {}
+            for m in pkg.getmembers():
+                if m.isdir(): continue
+                parts = Path(m.name).parts
+                if not m.isfile() or not parts or parts[0] != "compose_env_trace-" + VERSION or ".." in parts:
+                    raise ValueError("unexpected sdist member")
+                name = "/".join(parts[1:])
+                if name in members: raise ValueError("duplicate sdist member")
+                members[name] = pkg.extractfile(m).read()
+            require(set(members) == set(SOURCES) | ARTIFACTS,"sdist contains only reviewed sources, fixtures and declared metadata")
+            require(all(marker.encode() not in data for data in members.values()),"synthetic decoy strings excluded from sdist")
+            for name,data in members.items():
+                dest=restore/name
+                dest.parent.mkdir(parents=True,exist_ok=True)
+                dest.write_bytes(data)
+        run([sys.executable,"-I","-c","import sys; from setuptools.build_meta import build_wheel; build_wheel(sys.argv[1])",out], restore, env)
+        (wheel,) = out.glob("*.whl")
+        with zipfile.ZipFile(wheel) as pkg:
+            meta = "compose_env_trace-" + VERSION + ".dist-info/"
+            require(set(pkg.namelist()) == {MODULE} | {meta+n for n in ["METADATA","RECORD","WHEEL","entry_points.txt","top_level.txt", "licenses/LICENSE"]},"wheel contains only the CLI module and expected metadata")
+            require(pkg.read(meta+"licenses/LICENSE") == (BASE/"LICENSE").read_bytes(),"wheel includes the reviewed license text")
+            require(pkg.read(MODULE) == (BASE/MODULE).read_bytes(),"installed module payload matches reviewed source")
+            md = pkg.read(meta+"METADATA")
+            require(b"Requires-Dist:" not in md and b"License-Expression: MIT" in md and b"License-File: LICENSE" in md and b"Private :: Do Not Upload" not in md,"zero runtime dependencies; expected license expression and file")
+            require(all(marker.encode() not in pkg.read(n) for n in pkg.namelist()),"synthetic decoy strings excluded from wheel")
+        v=t/"venv"
+        run([sys.executable,"-I","-m","venv",v], caller, env)
+        bindir = v/("Scripts" if os.name=="nt" else "bin")
+        py = bindir/("python.exe" if os.name=="nt" else "python")
+        cli = bindir/("compose-env-trace.exe" if os.name=="nt" else "compose-env-trace")
+        run([py,"-I","-m","pip","--isolated","install","--no-index","--no-deps",wheel], caller, env)
+        run([py,"-I","-m","pip","--isolated","check"], caller, env)
+        print("PASS wheel installed into clean venv and pip check passed")
+        run([py,"-I","-c","import sys,compose_env_trace as c; from pathlib import Path; assert Path(c.__file__).is_relative_to(Path(sys.prefix)); import importlib.metadata as m; assert m.version('compose-env-trace')=='0.1.3'"],caller, env)
+        print("PASS import resolves under installed venv, outside source tree")
+        require("one-service Compose" in run([cli,"--help"],caller,env).stdout,"installed command has working help")
+        fixture=caller/"TEST_ONLY_file_location"
+        fixture.mkdir()
+        comp=fixture/"compose.yaml"
+        comp.write_text('services:\n  web:\n    image: busybox\n    env_file: base.env\n    environment:\n      MODE: ${MODE}\n',encoding="utf-8")
+        (fixture/"base.env").write_text("MODE="+marker+"\n",encoding="utf-8")
+        env["MODE"]=marker
+        args=[cli,comp,"web","MODE","--runtime",fixture/"base.env"]
+        human=run(args,caller,env)
+        machine=run([*args,"--json"],caller,env)
+        j=json.loads(machine.stdout)
+        require(j["result"]=="empty" and j["winner"]["source"]=="compose" and j["shadowed"][0]["state"]=="nonempty" and j["interpolation"]["status"]=="missing-input", "installed CLI explains empty override and ignores ambient MODE")
+        require("Winner: compose:6 (empty)" in human.stdout and "Overrides: runtime[1]:1 (nonempty)" in human.stdout,"human output identifies same source positions")
+        (fixture/"base.env").write_text("BROKEN="+marker+" not supported\n",encoding="utf-8")
+        bad=run(args,caller,env,rc=2)
+        bad_arg=run([cli,"--"+marker],caller,env,rc=2)
+        require("Cannot trace:" in bad.stderr and "Invalid invocation" in bad_arg.stderr,"both parse and invocation errors are safe failures")
+        for name,r in (("text",human),("JSON",machine),("parse error",bad),("argument error",bad_arg)):
+            require(marker not in r.stdout+r.stderr and fixture.name not in r.stdout+r.stderr, f"no value or path marker in {name} output")
+        print("Built from restored sdist:", wheel.name)
+        print("Python:",sys.version.split()[0], "setuptools:",metadata.version("setuptools"))
+
+if __name__=="__main__":
+    if len(sys.argv)!=2: raise SystemExit("Usage: python verify_install.py EXISTING_EMPTY_DIRECTORY")
+    verify(Path(sys.argv[1]))
+

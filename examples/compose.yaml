@@ -1,0 +1,10 @@
+services:
+  web:
+    image: busybox:1.36
+    env_file:
+      - base.env
+      - dev.env
+    environment:
+      MODE: ${MODE}
+      BADGE: "demo"
+      EMPTY: ""

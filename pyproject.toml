@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "compose-env-trace"
+version = "0.1.3"
+description = "Explain a constrained Compose environment without printing assigned values"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["compose", "environment", "debugging"]
+classifiers = ["Programming Language :: Python :: 3 :: Only", "Topic :: Software Development :: Debuggers"]
+
+[project.urls]
+Source = "https://github.com/Santosh0607/compose-env-trace"
+Issues = "https://github.com/Santosh0607/compose-env-trace/issues"
+
+[project.scripts]
+compose-env-trace = "compose_env_trace:main"
+
+[tool.setuptools]
+py-modules = ["compose_env_trace"]
+include-package-data = false
+

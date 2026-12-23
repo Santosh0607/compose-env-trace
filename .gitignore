@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+dist-check/
+.env
+.env.*
+*.env
+!examples/base.env
+!examples/dev.env
+!examples/interpolation.env

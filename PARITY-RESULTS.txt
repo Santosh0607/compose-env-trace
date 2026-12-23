@@ -1,0 +1,62 @@
+Compose Env Trace v0.1.1 supplemental evidence
+Baseline ZIP SHA-256 1e962886f7e60894faa1d51b42e523a6374576227ed292d5c0679c67578ca29d
+Pinned reference: official docker/compose GitHub release v2.39.4, linux-x86_64 standalone.
+Binary SHA-256 7af95166a730b87e172d4fc9aefea8725d3c6c7327d59149267b452114ddb7d4 (verified against official release asset digest before execution).
+The binary is not included in the archive. Tests used only synthetic configurations.
+Python 3.12.16
+test_documented_control (test_parity.Comparator.test_documented_control) ... ok
+test_equal_state_wrong_value_still_fails (test_parity.Comparator.test_equal_state_wrong_value_still_fails) ... ok
+test_fixture_commands_are_config_only (test_parity.Comparator.test_fixture_commands_are_config_only) ... ok
+test_interpolation_precedence_not_interchangeable (test_parity.Comparator.test_interpolation_precedence_not_interchangeable) ... ok
+test_invalid_input_does_not_echo_raw_text (test_parity.Comparator.test_invalid_input_does_not_echo_raw_text) ... ok
+test_json_null_not_empty_string (test_parity.Comparator.test_json_null_not_empty_string) ... ok
+test_missing_and_explicit_empty_are_different (test_parity.Comparator.test_missing_and_explicit_empty_are_different) ... ok
+test_no_ambient_env_or_socket (test_parity.Comparator.test_no_ambient_env_or_socket) ... ok
+test_unique_names_and_no_duplicate_case (test_parity.Comparator.test_unique_names_and_no_duplicate_case) ... ok
+test_wrong_winner_and_line (test_parity.Comparator.test_wrong_winner_and_line) ... ok
+test_absent_runtime_never_loaded_automatically (test_trace.CLI.test_absent_runtime_never_loaded_automatically) ... ok
+test_cli_errors_do_not_echo_values_or_paths (test_trace.CLI.test_cli_errors_do_not_echo_values_or_paths) ... ok
+test_control_inputs_and_unsupported_image_rejected (test_trace.CLI.test_control_inputs_and_unsupported_image_rejected) ... ok
+test_directory_not_accepted_as_file (test_trace.CLI.test_directory_not_accepted_as_file) ... ok
+test_human_redaction (test_trace.CLI.test_human_redaction) ... ok
+test_json_no_external_env (test_trace.CLI.test_json_no_external_env) ... ok
+test_malformed_compose_does_not_echo_syntax_or_raw_line (test_trace.CLI.test_malformed_compose_does_not_echo_syntax_or_raw_line) ... ok
+test_serializable_and_crlf (test_trace.CLI.test_serializable_and_crlf) ... ok
+test_declared_empty_is_not_missing (test_trace.Trace.test_declared_empty_is_not_missing) ... ok
+test_duplicate_keys_are_not_guessed (test_trace.Trace.test_duplicate_keys_are_not_guessed) ... ok
+test_general_yaml_and_interpolation_fail_closed (test_trace.Trace.test_general_yaml_and_interpolation_fail_closed) ... ok
+test_indirect_name (test_trace.Trace.test_indirect_name) ... ok
+test_inputs_alone_do_not_enter_container (test_trace.Trace.test_inputs_alone_do_not_enter_container) ... ok
+test_last_supplied_interpolation_wins (test_trace.Trace.test_last_supplied_interpolation_wins) ... ok
+test_literal_and_empty (test_trace.Trace.test_literal_and_empty) ... ok
+test_missing_interpolation_beats_nonempty_runtime (test_trace.Trace.test_missing_interpolation_beats_nonempty_runtime) ... ok
+test_more_than_one_byte_state_never_saved (test_trace.Trace.test_more_than_one_byte_state_never_saved) ... ok
+test_other_unmodeled_project_structures (test_trace.Trace.test_other_unmodeled_project_structures) ... ok
+test_removing_redundant_mapping (test_trace.Trace.test_removing_redundant_mapping) ... ok
+test_reversed_files_rejected (test_trace.Trace.test_reversed_files_rejected) ... ok
+test_runtime_order_and_lines (test_trace.Trace.test_runtime_order_and_lines) ... ok
+test_shell_snapshot_wins_even_when_empty (test_trace.Trace.test_shell_snapshot_wins_even_when_empty) ... ok
+test_unsupported_dotenv_entries (test_trace.Trace.test_unsupported_dotenv_entries) ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 5.475s
+
+OK
+
+Compose config model comparisons:
+Renderer: Docker Compose 2.39.4 (config only; no daemon or containers)
+PASS last-runtime 
+PASS last-runtime-empty 
+PASS runtime-only-not-interpolation 
+PASS explicit-input-empty 
+PASS last-input 
+PASS shell-over-inputs 
+PASS empty-shell-over-input 
+PASS literal-over-every-layer 
+PASS empty-literal-over-runtime 
+PASS different-reference 
+PASS first-input-if-second-omits 
+PASS input-not-injected 
+12/12 supported synthetic cases matched
+Effective strings checked against Compose model; source chains against hand-labeled synthetic roles/line numbers.
+No container runtime, real configuration, external service, or current-release coverage claimed.

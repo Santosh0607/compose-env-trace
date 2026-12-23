@@ -1,3 +1,76 @@
 # Compose Env Trace
 
-A local diagnostic for Docker Compose environment-variable resolution. The tested source and documentation are being prepared for this repository.
+**Why is my variable empty when I set it in an env file?** This offline CLI identifies the winning and overridden file lines for one variable in one Compose service. It displays names, source positions, precedence, and empty/nonempty state, never the assigned strings. No Docker, Docker socket, third-party dependencies, environment discovery, network, or project changes.
+
+## Run from this repository
+
+Use Python 3.10 or later. No Docker daemon, package index, or installation is needed:
+
+```sh
+git clone https://github.com/Santosh0607/compose-env-trace.git
+cd compose-env-trace
+python3 compose_env_trace.py examples/compose.yaml web MODE --runtime examples/base.env --runtime examples/dev.env
+```
+
+To install the console command instead, activate a virtual environment in that checkout and run `python -m pip install .`, then `compose-env-trace --help`. Building may download setuptools; the resulting command has no runtime dependencies. This is a **source installation**, not a claim of a PyPI release. Do not substitute an unverified package from an index. Never send real environment files in issue reports.
+
+## What the example explains
+
+Expected output:
+
+```text
+web.MODE: empty (Compose inputs only)
+Winner: compose:8 (empty)
+Overrides: runtime[2]:1 (nonempty)
+Overrides: runtime[1]:1 (nonempty)
+Interpolation: missing from supplied inputs; substituted empty
+If the service env file should win, remove the redundant environment entry.
+```
+
+Both files define MODE. The winning YAML entry says to look up MODE *during Compose interpolation*. Service env files are not interpolation inputs. With no explicit interpolation source in this simulation, the YAML entry substitutes an empty string and overrides both runtime file definitions.
+
+1. Append `--input examples/interpolation.env` to try a **defined but empty** interpolation input. The result is still empty, but you now see its origin.
+2. Append `--shell-snapshot examples/shell.txt` as well. The simulated shell entry wins, and the now-overridden interpolation source is reported.
+3. Replace `MODE` in the command with `COLOR`: there is no YAML override, so the most recent runtime file wins. Use `NOT_DECLARED` instead to see that the Compose file did not set the variable. That does **not** rule out a default in the image.
+4. Add `--json` for machine-readable output. Input-role numbers are one-based, matching argument order. `compose` is the explicit YAML file.
+
+## Inputs are explicit by design
+
+`--runtime FILE`: provide each service env file in its declared order. Its basename must match the Compose entry; the actual path must be supplied by the caller. The tool never opens paths discovered in the YAML. `--input FILE`: repeat to simulate explicitly supplied interpolation env files in order. `--shell-snapshot FILE`: highest priority, deliberately supplied by you in the same simple format. None of these are inferred from the working directory, the host environment, a running container, or Compose defaults. For example, a real shell setting will **not** take effect unless included in your snapshot. Prefer invented values with the same empty/nonempty state when sharing reproductions.
+
+Exit 0 = supported case explained (including missing). Exit 2 = malformed invocation, unreadable input, or unsupported syntax; no speculative answer. An override is not necessarily a bug. Do not remove deliberate overrides.
+
+## Exactly what is recognized in this MVP
+
+- One UTF-8 Compose file, one service, at the exact indentation shown. Only `services`, an uncomplicated literal `image` name/tag, optional `env_file` (bare basename or list of bare basenames), and optional mapping-form `environment`. Declared env files must be unique simple basenames. All files must be explicitly supplied separately.
+- Environment values can be a single simple double-quoted literal, or a single `${KEY}` reference, optionally double-quoted. Empty literal is `""`. Variable names follow the usual ASCII identifier syntax. Quoted literals permit letters, digits, spaces and `_.,/@:+-`; no escapes or interpolated fragments. Ambiguous YAML identifiers are rejected.
+- Input and runtime env files contain `KEY=value`, one per line, with blank lines and whole-line comments permitted. Values may be empty or consist of letters, digits, and `_.,/@:+-`. Spaces, inline comments, quotes, variable expansion, duplicates, exports, and valueless assignments are unsupported. UTF-8 LF/CRLF; limits of 128 KiB per file and 16 files per role group. No Compose control variables in the interpolation inputs.
+- **Not** a YAML validator, dotenv implementation, secrets manager, or live Compose emulator. Multi-service files, overrides/includes/extends, YAML anchors, profiles, image/build/entrypoint defaults, `run -e`, CLI self-configuration, bare environment keys, and advanced interpolation are out of scope. Unsupported syntax in any supplied file fails the whole trace.
+- Output deliberately omits raw lines, assignment strings and full file paths (including on errors). It does show the identifiers you explicitly request and whether values are empty. The provided files are read into local memory; this is not a zero-knowledge tool. Only pass files you intend to read.
+
+## Verify
+
+```sh
+python3 -B -m unittest -v
+```
+
+The included suite checks source ordering, missing versus empty, correct unsupported-case behavior, and secret-marker non-disclosure on both successful output and failures, including JSON and command-line errors. The CLI is invoked against only synthetic fixtures. See `TEST-RESULTS.txt` for the original v0.1.0 historical record. The v0.1.1 supplemental `PARITY-RESULTS.txt` contains the complete suite and an independent run against the official Compose config renderer.
+
+### Synthetic Compose parity (v0.1.1)
+
+Run `python3 -B parity.py` if Docker Compose v2 is installed system-wide. Alternatively, run `python3 -B parity.py --standalone /absolute/path/to/docker-compose` with a trusted standalone v2 executable. A running Docker Engine is neither needed nor contacted; the harness supplies a nonexistent socket. A plugin installed only in the user's home may not be discovered because the harness deliberately isolates HOME and DOCKER_CONFIG. Exit 0 = all cases passed; 1 = a case failed; 77 = renderer unavailable, **not** a pass. This harness is for POSIX environments.
+
+The command generates its own twelve fictional fixtures (there is no option for a user configuration). It calls only Compose's version and local config renderer. Each case compares the exact effective fictional string, including missing vs explicitly empty, to manually specified expectations using distinct markers. The source tool still emits only empty/nonempty state, role, and line; the harness separately checks that claimed winner, line, and overridden sources match the known fixture layout. **Docker does not certify those source lines**; its independent observable is the effective configuration. Compose output is captured, not logged. No images are pulled or built, no containers are launched, and no real env file is opened.
+
+`PARITY-RESULTS.txt` records a private run against the [official Compose v2.39.4 binary](https://github.com/docker/compose/releases/tag/v2.39.4), alongside negative controls proving that same-class but wrong effective values and incorrect line assignments fail the comparator. A single version and twelve supported cases do not establish full YAML support, behavior inside a container, image defaults, or agreement with every Compose release.
+
+References: Docker's [effective config](https://docs.docker.com/reference/cli/docker/compose/config/), [interpolation inputs](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/), [runtime precedence](https://docs.docker.com/compose/how-tos/environment-variables/envvars-precedence/), and [ordered service env files](https://docs.docker.com/reference/compose-file/services/#env_file).
+
+## Context and design
+
+[The user report that illustrates the problem](https://www.reddit.com/r/docker/comments/1rtlkp7/how_to_properly_use_the_env_file_directive/) and the Docker docs on [interpolation](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/), [precedence](https://docs.docker.com/compose/how-tos/environment-variables/envvars-precedence/), and [config](https://docs.docker.com/reference/cli/docker/compose/config/) motivated this original implementation. The design preserves source and state in two separate stages: Compose interpolation and runtime overrides. It does not copy Compose's implementation. The parser, synthetic examples, and tests are an original, AI-assisted implementation. The Compose specification, project names, linked report and external tool belong to their respective projects; neither Docker binaries nor third-party source are bundled. This is independent software, not a Docker product.
+
+
+## Development and licensing
+
+Python 3.10+ is declared; the prior identical runtime was checked on Linux with Python 3.12 and 3.13. Run the examples from the source tree. To exercise package creation and install, run `mkdir dist-check`, then `python verify_install.py dist-check` in a Python environment with setuptools 77.0.3+ and venv/pip available. See [CONTRIBUTING.md](CONTRIBUTING.md) and [LICENSE](LICENSE). Only synthetic examples are suitable for bug reports.
