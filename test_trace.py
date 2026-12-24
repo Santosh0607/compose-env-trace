@@ -221,6 +221,39 @@ class CLI(unittest.TestCase):
         with self.assertRaises(t.Declined):
             run(project=C.replace("busybox:1.36", "bad::"))
 
+    def test_unquoted_env_file_must_be_unambiguously_a_filename(self):
+        for token in ("true", "FALSE", "Null", "123", "-1", "0b101", "0o_10",
+                      "0xFF", "1__2", "01_", ".5", "-.5", "1e-400", "1e309",
+                      ".NaN", "-.Inf", "1600-1-1", "-"):
+            for clause, line in ((token, 4), ("\n      - " + token, 5)):
+                project = "services:\n  web:\n    image: busybox\n    env_file:" + (
+                    clause if line == 5 else " " + clause)
+                with self.subTest(token=token, line=line), self.assertRaisesRegex(
+                        t.Declined, f"^compose:{line}: ambiguous unquoted service env filename$"):
+                    run(project=project, files=[(token, "MODE=" + CANARY)])
+
+    def test_ordinary_env_filenames_still_trace(self):
+        for name in (".env", "base.env", "123.env", "true.env", "001runtime",
+                     "yes", "On", "tRuE", "_1", "1.2.3"):
+            for clause in (" " + name, "\n      - " + name):
+                project = "services:\n  web:\n    image: busybox\n    env_file:" + clause
+                with self.subTest(clause=clause):
+                    r = run(project=project, files=[(name, "MODE=" + CANARY)])
+                    self.assertEqual(r["winner"], {"source":"runtime[1]", "line":1, "state":"nonempty"})
+
+    def test_typed_env_file_cli_declines_without_a_trace(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / CANARY
+            for name in ("true", "123"):
+                runtime = Path(tmp) / name
+                runtime.write_text("MODE=" + CANARY)
+                for clause, line in ((" " + name, 4), ("\n      - " + name, 5)):
+                    project.write_text("services:\n  web:\n    image: busybox\n    env_file:" + clause + "\n")
+                    for fmt in ([], ["--json"]):
+                        p = self.invoke([project, "web", "MODE", "--runtime", runtime, *fmt])
+                        self.assertEqual((p.returncode, p.stdout), (2, ""))
+                        self.assertEqual(p.stderr, f"Cannot trace: compose:{line}: ambiguous unquoted service env filename.\n")
+
     def test_absent_runtime_never_loaded_automatically(self):
         p = self.invoke([EX/"compose.yaml", "web","MODE"])
         self.assertEqual((p.returncode,p.stdout), (2,""))
