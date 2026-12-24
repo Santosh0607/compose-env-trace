@@ -14,6 +14,10 @@ python3 compose_env_trace.py examples/compose.yaml web MODE --runtime examples/b
 
 To install the console command instead, activate a virtual environment in that checkout and run `python -m pip install .`, then `compose-env-trace --help`. Building may download setuptools; the resulting command has no runtime dependencies. This is a **source installation**, not a claim of a PyPI release. Do not substitute an unverified package from an index. Never send real environment files in issue reports.
 
+## Changes in 0.1.4
+
+When an environment value refers to `${COMPOSE_PROJECT_NAME}`, the CLI exits with status 2 instead of reporting an empty value. Compose can supply that name from the project directory or its own options; this offline tool does not guess it. Literal assignments to a container variable named `COMPOSE_PROJECT_NAME` still work. No input format or runtime dependency changed.
+
 ## What the example explains
 
 Expected output:
@@ -73,4 +77,4 @@ References: Docker's [effective config](https://docs.docker.com/reference/cli/do
 
 ## Development and licensing
 
-Python 3.10+ is declared; the prior identical runtime was checked on Linux with Python 3.12 and 3.13. Run the examples from the source tree. To exercise package creation and install, run `mkdir dist-check`, then `python verify_install.py dist-check` in a Python environment with setuptools 77.0.3+ and venv/pip available. See [CONTRIBUTING.md](CONTRIBUTING.md) and [LICENSE](LICENSE). Only synthetic examples are suitable for bug reports.
+Python 3.10+ is required. Run the examples from the source tree. To exercise package creation and install, run `mkdir dist-check`, then `python verify_install.py dist-check` in a Python environment with setuptools 77.0.3+ and venv/pip available. See [CONTRIBUTING.md](CONTRIBUTING.md) and [LICENSE](LICENSE). Only synthetic examples are suitable for bug reports.
