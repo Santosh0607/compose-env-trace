@@ -11,7 +11,7 @@ import tempfile
 import zipfile
 
 BASE = Path(__file__).resolve().parent
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 MODULE = "compose_env_trace.py"
 EXAMPLES = ["compose.yaml", "base.env", "dev.env", "interpolation.env", "shell.txt"]
 SOURCES = [MODULE, "pyproject.toml", "README.md", "MANIFEST.in", "LICENSE", "CONTRIBUTING.md", "test_trace.py",
@@ -88,7 +88,7 @@ def verify(out):
         run([py,"-I","-m","pip","--isolated","install","--no-index","--no-deps",wheel], caller, env)
         run([py,"-I","-m","pip","--isolated","check"], caller, env)
         print("PASS wheel installed into clean venv and pip check passed")
-        run([py,"-I","-c","import sys,compose_env_trace as c; from pathlib import Path; assert Path(c.__file__).is_relative_to(Path(sys.prefix)); import importlib.metadata as m; assert m.version('compose-env-trace')=='0.1.3'"],caller, env)
+        run([py,"-I","-c","import sys,compose_env_trace as c; from pathlib import Path; assert Path(c.__file__).is_relative_to(Path(sys.prefix)); import importlib.metadata as m; assert m.version('compose-env-trace')==sys.argv[1]",VERSION],caller, env)
         print("PASS import resolves under installed venv, outside source tree")
         require("one-service Compose" in run([cli,"--help"],caller,env).stdout,"installed command has working help")
         fixture=caller/"TEST_ONLY_file_location"
@@ -109,6 +109,11 @@ def verify(out):
         require("Cannot trace:" in bad.stderr and "Invalid invocation" in bad_arg.stderr,"both parse and invocation errors are safe failures")
         for name,r in (("text",human),("JSON",machine),("parse error",bad),("argument error",bad_arg)):
             require(marker not in r.stdout+r.stderr and fixture.name not in r.stdout+r.stderr, f"no value or path marker in {name} output")
+        comp.write_text('services:\n  web:\n    image: busybox\n    environment:\n      GROUP: "${COMPOSE_PROJECT_NAME}"\n', encoding="utf-8")
+        project_name=run([cli,comp,"web","GROUP","--json"],caller,env,rc=2)
+        require(not project_name.stdout and "Cannot trace:" in project_name.stderr and
+                fixture.name not in project_name.stderr,
+                "installed CLI rejects unsupported project-name reference without a result or path")
         print("Built from restored sdist:", wheel.name)
         print("Python:",sys.version.split()[0], "setuptools:",metadata.version("setuptools"))
 
