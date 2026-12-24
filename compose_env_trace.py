@@ -63,6 +63,17 @@ def state(value):
 def file_token(s, where):
     if not re.fullmatch(FILE, s) or s in {".", ".."}:
         refuse(where, "only simple service env filenames supported")
+    # These unquoted spellings can be parsed as non-string YAML nodes.
+    # Work only inside the bounded FILE alphabet; this is not a YAML resolver.
+    word = s in {"true", "True", "TRUE", "false", "False", "FALSE",
+                 "null", "Null", "NULL", ".nan", ".NaN", ".NAN",
+                 ".inf", ".Inf", ".INF", "-.inf", "-.Inf", "-.INF", "-"}
+    numeric = (s[0] in "-.0123456789" and
+               re.fullmatch(r"-?(?:0[xX][0-9a-fA-F]+|0[bB]-?[01]+|0[oO]-?[0-7]+|"
+                            r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE]-?[0-9]+)?)",
+                            s.replace("_", "")))
+    if word or numeric or re.fullmatch(r"[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}", s):
+        refuse(where, "ambiguous unquoted service env filename")
     return s
 
 

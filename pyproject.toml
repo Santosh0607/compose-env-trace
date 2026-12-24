@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "compose-env-trace"
-version = "0.1.4"
+version = "0.1.5"
 description = "Explain a constrained Compose environment without printing assigned values"
 readme = "README.md"
 requires-python = ">=3.10"

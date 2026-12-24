@@ -11,7 +11,7 @@ import tempfile
 import zipfile
 
 BASE = Path(__file__).resolve().parent
-VERSION = "0.1.4"
+VERSION = "0.1.5"
 MODULE = "compose_env_trace.py"
 EXAMPLES = ["compose.yaml", "base.env", "dev.env", "interpolation.env", "shell.txt"]
 SOURCES = [MODULE, "pyproject.toml", "README.md", "MANIFEST.in", "LICENSE", "CONTRIBUTING.md", "test_trace.py",
@@ -114,6 +114,12 @@ def verify(out):
         require(not project_name.stdout and "Cannot trace:" in project_name.stderr and
                 fixture.name not in project_name.stderr,
                 "installed CLI rejects unsupported project-name reference without a result or path")
+        comp.write_text("services:\n  web:\n    image: busybox\n    env_file: true\n", encoding="utf-8")
+        typed_path = fixture/"true"
+        typed_path.write_text("MODE="+marker+"\n", encoding="utf-8")
+        typed = run([cli,comp,"web","MODE","--runtime",typed_path,"--json"],caller,env,rc=2)
+        require(not typed.stdout and typed.stderr == "Cannot trace: compose:4: ambiguous unquoted service env filename.\n",
+                "installed CLI declines a YAML boolean filename without a result or path")
         print("Built from restored sdist:", wheel.name)
         print("Python:",sys.version.split()[0], "setuptools:",metadata.version("setuptools"))
 

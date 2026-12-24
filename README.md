@@ -14,6 +14,10 @@ python3 compose_env_trace.py examples/compose.yaml web MODE --runtime examples/b
 
 To install the console command instead, activate a virtual environment in that checkout and run `python -m pip install .`, then `compose-env-trace --help`. Building may download setuptools; the resulting command has no runtime dependencies. This is a **source installation**, not a claim of a PyPI release. Do not substitute an unverified package from an index. Never send real environment files in issue reports.
 
+## Changes in 0.1.5
+
+An unquoted `env_file: true` or `env_file: 123` is not a filename in Docker Compose, even if a file with that name exists. Version 0.1.5 declines these tokens in both scalar and list form, instead of reporting a value from a file Compose would not use. Numeric- or date-shaped tokens are conservatively outside this tool's subset, even when a parser could treat an out-of-range value as text. Use an unambiguous name like `123.env` or `true.env`; quoted paths remain unsupported.
+
 ## Changes in 0.1.4
 
 When an environment value refers to `${COMPOSE_PROJECT_NAME}`, the CLI exits with status 2 instead of reporting an empty value. Compose can supply that name from the project directory or its own options; this offline tool does not guess it. Literal assignments to a container variable named `COMPOSE_PROJECT_NAME` still work. No input format or runtime dependency changed.
