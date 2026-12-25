@@ -50,6 +50,8 @@ class Atom:
     line: int
     kind: str  # literal, reference
     detail: str  # state for a literal, key name for a reference; never stores actual value
+    operator: str = ""
+    fallback_state: str = ""  # empty/nonempty only, never the fallback text
 
 
 def valid_identifier(s, pattern):
@@ -116,13 +118,14 @@ def compose(text):
             key, token = m.groups()
             # Restrict quoting deliberately; do not implement escapes or nested templates.
             contents = token[1:-1] if len(token) >= 2 and token[0] == token[-1] == '"' else token
-            ref = re.fullmatch(r"\$\{(" + KEY + r")\}", contents)
+            ref = re.fullmatch(r"\$\{(" + KEY + r")(?:(:-|-)([A-Za-z0-9_.,/@+-]{0,128}))?\}", contents)
             if ref:
                 # Compose supplies the effective project name even without an
                 # explicit env file. Do not guess it or treat it as missing.
                 if ref[1] == "COMPOSE_PROJECT_NAME":
                     refuse(where, "project-name interpolation is outside the simulation")
-                env[key] = Atom(n, "reference", ref[1])
+                env[key] = Atom(n, "reference", ref[1], ref[2] or "",
+                                state(ref[3]) if ref[2] else "")
             elif contents != token and re.fullmatch(LITERAL, contents):
                 env[key] = Atom(n, "literal", state(contents))
             else:
@@ -181,6 +184,12 @@ def trace(service, key, project, runtime_files, inputs, shell):
             expanded = {"from": winner, "shadowed": list(reversed(hits[:-1])),
                         "status": "resolved" if winner else "missing-input"}
             result = winner["state"] if winner else "empty"
+            if item.operator:
+                use_default = winner is None or (item.operator == ":-" and result == "empty")
+                expanded["default_used"] = use_default
+                if use_default:
+                    result = item.fallback_state
+                    expanded["status"] = "defaulted-empty" if winner else "defaulted-missing"
         else:
             result = item.detail
         rows.append(dict(source="compose", line=item.line, state=result, kind=item.kind))
@@ -200,10 +209,16 @@ def human(report):
         result.append("Overrides: " + loc(row))
     e = report["interpolation"]
     if e:
-        result.append("Interpolation: " + (loc(e["from"]) if e["from"] else
-                      "missing from supplied inputs; substituted empty"))
+        if e.get("default_used"):
+            reason = loc(e["from"]) if e["from"] else "missing from supplied inputs"
+            result.append(f"Interpolation: {reason}; used the inline fallback (value redacted)")
+        else:
+            result.append("Interpolation: " + (loc(e["from"]) if e["from"] else
+                          "missing from supplied inputs; substituted empty"))
+        if e.get("default_used") is False and e["from"]["state"] == "empty":
+            result[-1] += "; kept the explicit empty input (fallback applies only if missing)"
         result.extend("Interpolation overrides: " + loc(row) for row in e["shadowed"])
-        if not e["from"] and report["shadowed"]:
+        if not e["from"] and report["shadowed"] and not e.get("default_used"):
             result.append("If the service env file should win, remove the redundant environment entry.")
     if not report["winner"]:
         result.append("No Compose-level declaration; image defaults and live container are not inspected.")

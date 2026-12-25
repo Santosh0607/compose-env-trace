@@ -16,3 +16,43 @@ jobs:
         run: python3 -B -m unittest -v
       - name: Run the documented example
         run: python3 -B compose_env_trace.py examples/compose.yaml web MODE --runtime examples/base.env --runtime examples/dev.env
+
+  source-distributions:
+    # Dependency-free unit tests above still run on all PRs. Only trusted main
+    # pushes consume artifact storage and publish this short-lived CI download.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: synthetic-linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check synthetic inputs against the pinned Compose renderer
+        shell: bash
+        run: |
+          set -euo pipefail
+          renderer="$RUNNER_TEMP/docker-compose-v2.39.4"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 2 --output "$renderer" \
+            https://github.com/docker/compose/releases/download/v2.39.4/docker-compose-linux-x86_64
+          printf '%s  %s\n' 7af95166a730b87e172d4fc9aefea8725d3c6c7327d59149267b452114ddb7d4 "$renderer" | sha256sum --check
+          chmod u+x "$renderer"
+          python3 -B parity.py --standalone "$renderer"
+          python3 -B parity_defaults.py --standalone "$renderer"
+      - name: Build from restored source and test the installed command
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/build-env"
+          buildpython="$RUNNER_TEMP/build-env/bin/python"
+          "$buildpython" -m pip install --disable-pip-version-check 'setuptools==84.2.1'
+          mkdir dist-check
+          "$buildpython" -B verify_install.py dist-check
+          (cd dist-check && sha256sum ./*.tar.gz ./*.whl > SHA256SUMS)
+      - name: Keep verified distributions for seven days
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compose-env-trace-distributions
+          path: dist-check/
+          if-no-files-found: error
+          retention-days: 7

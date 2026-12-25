@@ -78,7 +78,7 @@ class Trace(unittest.TestCase):
 
     def test_general_yaml_and_interpolation_fail_closed(self):
         for token in ["TRUE", "null", "", "'literal'", '"back\\slash"', '"a\nb"', "123",
-                      ">", "|", "&anchor foo", "*alias", "dollar$", "\x24{X:-fallback}",
+                      ">", "|", "&anchor foo", "*alias", "dollar$", "\x24{X:-\x24{NESTED}}",
                       "\x24\x24KEY", "!override []", "{}", "[]", "unquoted #comment"]:
             with self.subTest(token=token), self.assertRaises(t.Declined):
                 run(project=C.replace('"demo"', token))

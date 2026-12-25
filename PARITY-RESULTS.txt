@@ -1,3 +1,17 @@
+Compose Env Trace 0.2.0 source check (2026-12-25)
+Python 3.12.16; official Docker Compose v2.39.4 linux-x86_64 standalone,
+SHA-256 7af95166a730b87e172d4fc9aefea8725d3c6c7327d59149267b452114ddb7d4.
+Commands run with an isolated HOME, synthetic input and no running Docker engine:
+  python3 -B parity.py --standalone /path/to/docker-compose
+    12/12 original precedence examples matched.
+  python3 -B parity_defaults.py --standalone /path/to/docker-compose
+    72/72 synthetic default expressions matched.
+Checks compare the rendered fictitious strings to expected values, and separately
+test the tracer’s empty/nonempty state and whether the literal fallback was used.
+They do not certify source lines, every Compose version, or live-container state.
+
+Historical evidence follows.
+----------------------------
 Compose Env Trace v0.1.1 supplemental evidence
 Baseline ZIP SHA-256 1e962886f7e60894faa1d51b42e523a6374576227ed292d5c0679c67578ca29d
 Pinned reference: official docker/compose GitHub release v2.39.4, linux-x86_64 standalone.

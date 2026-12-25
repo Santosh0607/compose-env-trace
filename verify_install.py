@@ -11,11 +11,11 @@ import tempfile
 import zipfile
 
 BASE = Path(__file__).resolve().parent
-VERSION = "0.1.5"
+VERSION = "0.2.0"
 MODULE = "compose_env_trace.py"
 EXAMPLES = ["compose.yaml", "base.env", "dev.env", "interpolation.env", "shell.txt"]
 SOURCES = [MODULE, "pyproject.toml", "README.md", "MANIFEST.in", "LICENSE", "CONTRIBUTING.md", "test_trace.py",
-           "test_parity.py", "parity.py", "verify_install.py", "TEST-RESULTS.txt",
+           "test_parity.py", "test_defaults.py", "parity.py", "parity_defaults.py", "verify_install.py", "TEST-RESULTS.txt",
            "PARITY-RESULTS.txt"] + ["examples/" + n for n in EXAMPLES]
 ARTIFACTS = {"PKG-INFO", "setup.cfg", *{"compose_env_trace.egg-info/" + n for n in
     ("PKG-INFO", "SOURCES.txt", "dependency_links.txt", "entry_points.txt", "top_level.txt")}}
@@ -120,6 +120,27 @@ def verify(out):
         typed = run([cli,comp,"web","MODE","--runtime",typed_path,"--json"],caller,env,rc=2)
         require(not typed.stdout and typed.stderr == "Cannot trace: compose:4: ambiguous unquoted service env filename.\n",
                 "installed CLI declines a YAML boolean filename without a result or path")
+        # These cases exercise the installed command rather than importing the source.
+        blank = fixture/"shell.txt"
+        blank.write_text("MODE=\n", encoding="utf-8")
+        fallback = "TEST_ONLY_INLINE_FALLBACK"
+        for op, snapshot, state, status, used in (
+            ("-", [], "nonempty", "defaulted-missing", True),
+            ("-", ["--shell-snapshot",blank], "empty", "resolved", False),
+            (":-", ["--shell-snapshot",blank], "nonempty", "defaulted-empty", True),
+        ):
+            comp.write_text('services:\n  web:\n    image: busybox\n    environment:\n      GROUP: "${MODE'+op+fallback+'}"\n', encoding="utf-8")
+            cmd=[cli,comp,"web","GROUP",*snapshot]
+            result=run([*cmd,"--json"],caller,env)
+            human_result=run(cmd,caller,env)
+            data=json.loads(result.stdout)
+            detail=data["interpolation"]
+            require(data["result"]==state and detail["status"]==status and detail["default_used"] is used
+                    and detail["from"]==({"source":"shell-snapshot","line":1,"state":"empty"} if snapshot else None),
+                    "installed CLI: "+op+" with "+("blank" if snapshot else "missing")+" input")
+            require(all(fallback not in output and marker not in output and fixture.name not in output
+                        for output in (result.stdout+result.stderr,human_result.stdout+human_result.stderr)),
+                    "installed human and JSON output omit fallback, ambient value and path")
         print("Built from restored sdist:", wheel.name)
         print("Python:",sys.version.split()[0], "setuptools:",metadata.version("setuptools"))
 
