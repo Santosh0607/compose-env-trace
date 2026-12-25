@@ -1,0 +1,5 @@
+services:
+  web:
+    image: busybox
+    environment:
+      DATABASE_URL: "postgresql://demo:${DATABASE_PASSWORD}@db/app"

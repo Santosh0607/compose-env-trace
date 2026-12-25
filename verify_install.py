@@ -11,11 +11,11 @@ import tempfile
 import zipfile
 
 BASE = Path(__file__).resolve().parent
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 MODULE = "compose_env_trace.py"
-EXAMPLES = ["compose.yaml", "base.env", "dev.env", "interpolation.env", "shell.txt"]
+EXAMPLES = ["compose.yaml", "base.env", "dev.env", "interpolation.env", "shell.txt", "connection.yaml", "blank-password.env"]
 SOURCES = [MODULE, "pyproject.toml", "README.md", "MANIFEST.in", "LICENSE", "CONTRIBUTING.md", "test_trace.py",
-           "test_parity.py", "test_defaults.py", "parity.py", "parity_defaults.py", "verify_install.py", "TEST-RESULTS.txt",
+           "test_parity.py", "test_defaults.py", "test_composites.py", "parity_composites.py", "parity.py", "parity_defaults.py", "verify_install.py", "TEST-RESULTS.txt",
            "PARITY-RESULTS.txt"] + ["examples/" + n for n in EXAMPLES]
 ARTIFACTS = {"PKG-INFO", "setup.cfg", *{"compose_env_trace.egg-info/" + n for n in
     ("PKG-INFO", "SOURCES.txt", "dependency_links.txt", "entry_points.txt", "top_level.txt")}}
@@ -141,6 +141,25 @@ def verify(out):
             require(all(fallback not in output and marker not in output and fixture.name not in output
                         for output in (result.stdout+result.stderr,human_result.stdout+human_result.stderr)),
                     "installed human and JSON output omit fallback, ambient value and path")
+        # A nonempty URI need not have a password. Exercise the installed binary.
+        comp.write_text('services:\n  web:\n    image: busybox\n    environment:\n      URL: "postgresql://demo:${READ_KEY}@db/app"\n', encoding="utf-8")
+        for supplied, state in [(None, None), ("", "empty"), (marker, "nonempty")]:
+            cmd = [cli, comp, "web", "URL"]
+            if supplied is not None:
+                blank.write_text("READ_KEY="+supplied+"\n", encoding="utf-8")
+                cmd += ["--input", blank]
+            machine = run([*cmd, "--json"], caller, env)
+            human = run(cmd, caller, env)
+            data = json.loads(machine.stdout)
+            part = data["interpolation"]
+            require(data["result"] == "nonempty" and data["winner"]["kind"] == "composite"
+                    and part["literal_text_present"] is True
+                    and part["status"] == ("missing-input" if state is None else "resolved")
+                    and part["from"] == (None if state is None else {"source":"input[1]", "line":1, "state":state}),
+                    "installed command distinguishes " + str(state or "missing") + " segment from nonempty result")
+            require(all(s not in machine.stdout+machine.stderr+human.stdout+human.stderr
+                        for s in ("postgresql", "@db/app", marker, fixture.name, "READ_KEY")),
+                    "installed outputs omit URI parts, source name, value and path")
         print("Built from restored sdist:", wheel.name)
         print("Python:",sys.version.split()[0], "setuptools:",metadata.version("setuptools"))
 

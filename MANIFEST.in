@@ -1,6 +1,6 @@
 # Only these named fictional fixtures belong in a source distribution.
-include test_trace.py test_parity.py test_defaults.py parity.py parity_defaults.py verify_install.py
-include examples/compose.yaml examples/base.env examples/dev.env examples/interpolation.env examples/shell.txt
+include test_trace.py test_parity.py test_defaults.py test_composites.py parity_composites.py parity.py parity_defaults.py verify_install.py
+include examples/compose.yaml examples/base.env examples/dev.env examples/interpolation.env examples/shell.txt examples/connection.yaml examples/blank-password.env
 include TEST-RESULTS.txt PARITY-RESULTS.txt
 
 include CONTRIBUTING.md LICENSE

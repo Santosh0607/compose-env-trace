@@ -39,6 +39,7 @@ jobs:
           chmod u+x "$renderer"
           python3 -B parity.py --standalone "$renderer"
           python3 -B parity_defaults.py --standalone "$renderer"
+          python3 -B parity_composites.py --standalone "$renderer"
       - name: Build from restored source and test the installed command
         shell: bash
         run: |
