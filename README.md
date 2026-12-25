@@ -12,7 +12,18 @@ cd compose-env-trace
 python3 compose_env_trace.py examples/compose.yaml web MODE --runtime examples/base.env --runtime examples/dev.env
 ```
 
-To install the console command instead, activate a virtual environment in that checkout and run `python -m pip install .`, then `compose-env-trace --help`. Building may download setuptools; the resulting command has no runtime dependencies. This is a **source installation**, not a claim of a PyPI release. Do not substitute an unverified package from an index. Never send real environment files in issue reports.
+To install the console command from that checkout, activate a virtual environment and run `python -m pip install .`, then `compose-env-trace --help`.
+
+### Install from a pinned public Git commit
+
+Alternatively, with Python 3.10 or later, Git, and an active virtual environment, install the exact v0.1.5 source commit without cloning manually or signing in to GitHub:
+
+```sh
+python -m pip install "compose-env-trace @ git+https://github.com/Santosh0607/compose-env-trace.git@700af43cf15c37bd5fbcad5a9a1fd65168c2f511"
+compose-env-trace --help
+```
+
+Both installation methods may need network access to fetch build-time dependencies such as setuptools; the pinned Git install also downloads source from GitHub. The installed CLI itself works offline and has no runtime dependencies. These are **source installations**, not a claim of a PyPI release. Do not substitute an unverified package from an index. Never send real environment files in issue reports.
 
 ## Changes in 0.1.5
 
