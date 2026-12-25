@@ -2,6 +2,8 @@
 
 **Why is my variable empty when I set it in an env file?** This offline CLI identifies the winning and overridden file lines for one variable in one Compose service. It displays names, source positions, precedence, and empty/nonempty state, never the assigned strings. No Docker, Docker socket, third-party dependencies, environment discovery, network, or project changes.
 
+**What changed in 0.2.0:** This source checkout traces bounded `${KEY-word}` and `${KEY:-word}` expressions. Run the file directly or install this checkout to use them. The older pinned 0.1.5 command below does **not** include this feature. A source version is not a PyPI release.
+
 ## Run from this repository
 
 Use Python 3.10 or later. No Docker daemon, package index, or installation is needed:
@@ -14,7 +16,7 @@ python3 compose_env_trace.py examples/compose.yaml web MODE --runtime examples/b
 
 To install the console command from that checkout, activate a virtual environment and run `python -m pip install .`, then `compose-env-trace --help`.
 
-### Install from a pinned public Git commit
+### Install the previous version from a pinned public Git commit
 
 Alternatively, with Python 3.10 or later, Git, and an active virtual environment, install the exact v0.1.5 source commit without cloning manually or signing in to GitHub:
 
@@ -24,6 +26,8 @@ compose-env-trace --help
 ```
 
 Both installation methods may need network access to fetch build-time dependencies such as setuptools; the pinned Git install also downloads source from GitHub. The installed CLI itself works offline and has no runtime dependencies. These are **source installations**, not a claim of a PyPI release. Do not substitute an unverified package from an index. Never send real environment files in issue reports.
+
+After a successful main-branch build, the [checks workflow](https://github.com/Santosh0607/compose-env-trace/actions/workflows/checks.yml) is configured to keep the tested wheel, source archive and checksums under **Artifacts → compose-env-trace-distributions** for seven days. Downloading a workflow artifact requires GitHub sign-in. If that artifact has expired or no successful build is available, use the source checkout instead. This does not publish to PyPI.
 
 ## Changes in 0.1.5
 
@@ -62,10 +66,14 @@ Exit 0 = supported case explained (including missing). Exit 2 = malformed invoca
 ## Exactly what is recognized in this MVP
 
 - One UTF-8 Compose file, one service, at the exact indentation shown. Only `services`, an uncomplicated literal `image` name/tag, optional `env_file` (bare basename or list of bare basenames), and optional mapping-form `environment`. Declared env files must be unique simple basenames. All files must be explicitly supplied separately.
-- Environment values can be a single simple double-quoted literal, or a single `${KEY}` reference, optionally double-quoted. Empty literal is `""`. Variable names follow the usual ASCII identifier syntax. Quoted literals permit letters, digits, spaces and `_.,/@:+-`; no escapes or interpolated fragments. Ambiguous YAML identifiers are rejected. A reference to `${COMPOSE_PROJECT_NAME}` is declined anywhere in the file: Compose [supplies the project name itself](https://docs.docker.com/reference/compose-file/version-and-name/#name-top-level-element), but this tracer does not infer names from paths or CLI options. A literal service variable with that name remains an ordinary container setting.
+- Environment values can be a single simple double-quoted literal, or a single `${KEY}`, `${KEY-word}` or `${KEY:-word}` expression, optionally double-quoted. The last two accept only a literal `word`: 0–128 ASCII letters, digits or `_.,/@+-`. No quoting, whitespace, nesting or interpolation is allowed inside that word. `-` uses the fallback only if the input is absent; `:-` also uses it if a supplied input is explicitly empty. Empty literal is `""`. Variable names follow the usual ASCII identifier syntax. Quoted literals permit letters, digits, spaces and `_.,/@:+-`; no escapes or interpolated fragments. Ambiguous YAML identifiers are rejected. A reference to `COMPOSE_PROJECT_NAME` is declined with or without a literal fallback anywhere in the file: Compose [supplies the project name itself](https://docs.docker.com/reference/compose-file/version-and-name/#name-top-level-element), but this tracer does not infer names from paths or CLI options. A literal service variable with that name remains an ordinary container setting.
 - Input and runtime env files contain `KEY=value`, one per line, with blank lines and whole-line comments permitted. Values may be empty or consist of letters, digits, and `_.,/@:+-`. Spaces, inline comments, quotes, variable expansion, duplicates, exports, and valueless assignments are unsupported. UTF-8 LF/CRLF; limits of 128 KiB per file and 16 files per role group. No Compose control variables in the interpolation inputs.
 - **Not** a YAML validator, dotenv implementation, secrets manager, or live Compose emulator. Multi-service files, overrides/includes/extends, YAML anchors, profiles, image/build/entrypoint defaults, `run -e`, CLI self-configuration, bare environment keys, and advanced interpolation are out of scope. Unsupported syntax in any supplied file fails the whole trace.
 - Output deliberately omits raw lines, assignment strings and full file paths (including on errors). It does show the identifiers you explicitly request and whether values are empty. The provided files are read into local memory; this is not a zero-knowledge tool. Only pass files you intend to read.
+
+## Blank versus missing: a two-line example
+
+With the optional shell snapshot `MODE=` and a lower-precedence interpolation input `MODE=dev`, `COLOR: "${MODE-blue}"` stays empty. Change only the expression to `COLOR: "${MODE:-blue}"` and the literal fallback supplies a nonempty value. The tracer reports the empty shell assignment and overridden input line but neither assigned value nor the fallback text. An empty fallback (`${MODE:-}`) reports an empty result and still records that the fallback was selected. For these two operators only, JSON adds `interpolation.default_used`; `status` is `defaulted-empty` or `defaulted-missing` when a fallback was selected, otherwise `resolved`. The source in `interpolation.from` is the selected interpolation *input* (if present), not the location of the fallback; the expression location is `winner`.
 
 ## Verify
 
@@ -73,7 +81,7 @@ Exit 0 = supported case explained (including missing). Exit 2 = malformed invoca
 python3 -B -m unittest -v
 ```
 
-The included suite checks source ordering, missing versus empty, correct unsupported-case behavior, and secret-marker non-disclosure on both successful output and failures, including JSON and command-line errors. The CLI is invoked against only synthetic fixtures. See `TEST-RESULTS.txt` for the original v0.1.0 historical record. The v0.1.1 supplemental `PARITY-RESULTS.txt` contains the complete suite and an independent run against the official Compose config renderer.
+The included suite checks source ordering, missing versus empty, correct unsupported-case behavior, and secret-marker non-disclosure on both successful output and failures, including JSON and command-line errors. The CLI is invoked against only synthetic fixtures. See `TEST-RESULTS.txt` for the original v0.1.0 historical record. See `PARITY-RESULTS.txt` for dated coverage, including the v0.2.0 default-expression checks and the earlier v0.1.1 historical record.
 
 ### Synthetic Compose parity (v0.1.1)
 
@@ -84,6 +92,8 @@ The command generates its own twelve fictional fixtures (there is no option for 
 `PARITY-RESULTS.txt` records a private run against the [official Compose v2.39.4 binary](https://github.com/docker/compose/releases/tag/v2.39.4), alongside negative controls proving that same-class but wrong effective values and incorrect line assignments fail the comparator. A single version and twelve supported cases do not establish full YAML support, behavior inside a container, image defaults, or agreement with every Compose release.
 
 References: Docker's [effective config](https://docs.docker.com/reference/cli/docker/compose/config/), [interpolation inputs](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/), [runtime precedence](https://docs.docker.com/compose/how-tos/environment-variables/envvars-precedence/), and [ordered service env files](https://docs.docker.com/reference/compose-file/services/#env_file).
+
+To compare literal default expressions and YAML-looking fallback text through the official renderer, run `python3 -B parity_defaults.py` or supply `--standalone /path/to/docker-compose`. It creates only fabricated inputs and does not start containers; failure to find a renderer exits 77, not a pass.
 
 ## Context and design
 
