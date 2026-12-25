@@ -2,7 +2,41 @@
 
 **Why is my variable empty when I set it in an env file?** This offline CLI identifies the winning and overridden file lines for one variable in one Compose service. It displays names, source positions, precedence, and empty/nonempty state, never the assigned strings. No Docker, Docker socket, third-party dependencies, environment discovery, network, or project changes.
 
-**What changed in 0.2.0:** This source checkout traces bounded `${KEY-word}` and `${KEY:-word}` expressions. Run the file directly or install this checkout to use them. The older pinned 0.1.5 command below does **not** include this feature. A source version is not a PyPI release.
+**What changed in 0.2.0:** This source checkout traces bounded `${KEY-word}` and `${KEY:-word}` expressions. Use the single-file download or pinned source install below. This is a source version, not a PyPI release.
+
+## Try one file without Git, pip or a GitHub account
+
+With Python 3.10 or later, save [`compose_env_trace.py` (0.2.0)](https://raw.githubusercontent.com/Santosh0607/compose-env-trace/d40cc329fb20ee8c70975d8f17aa3cd2205c4ce3/compose_env_trace.py) in a new folder. If your browser displays the source, use **Save As** and keep the `.py` extension. If you redistribute it, include the [MIT license and copyright notice](https://raw.githubusercontent.com/Santosh0607/compose-env-trace/d40cc329fb20ee8c70975d8f17aa3cd2205c4ce3/LICENSE).
+
+In that folder, verify the file **before** running it. This check exits with `Checksum mismatch` if the bytes differ:
+
+```sh
+python3 -c "import hashlib, pathlib, sys; h = hashlib.sha256(pathlib.Path('compose_env_trace.py').read_bytes()).hexdigest(); sys.exit(0 if h == '9d6ea9c8f04e16b4d4439972d3bb3d382022ef964da5b2d7b9079a0c5bc08065' else 'Checksum mismatch')"
+```
+
+If it succeeds, run `python3 compose_env_trace.py --help`. To see what the default operators do, create these two small files in your new folder:
+
+```yaml
+# compose.yaml
+services:
+  web:
+    image: busybox
+    environment:
+      IF_MISSING: "${MODE-blue}"
+      IF_BLANK: "${MODE:-blue}"
+```
+
+```text
+# blank.env
+MODE=
+```
+
+```sh
+python3 compose_env_trace.py compose.yaml web IF_MISSING --input blank.env
+python3 compose_env_trace.py compose.yaml web IF_BLANK --input blank.env
+```
+
+The first result is **empty** because `MODE` is present. The second is **nonempty** because `:-` also uses the fallback for an empty input. Neither command prints the assigned text. No Docker engine or package installation is needed.
 
 ## Run from this repository
 
@@ -16,12 +50,12 @@ python3 compose_env_trace.py examples/compose.yaml web MODE --runtime examples/b
 
 To install the console command from that checkout, activate a virtual environment and run `python -m pip install .`, then `compose-env-trace --help`.
 
-### Install the previous version from a pinned public Git commit
+### Install from a pinned public Git commit
 
-Alternatively, with Python 3.10 or later, Git, and an active virtual environment, install the exact v0.1.5 source commit without cloning manually or signing in to GitHub:
+Alternatively, with Python 3.10 or later, Git, and an active virtual environment, install the exact v0.2.0 source commit without cloning manually or signing in to GitHub:
 
 ```sh
-python -m pip install "compose-env-trace @ git+https://github.com/Santosh0607/compose-env-trace.git@700af43cf15c37bd5fbcad5a9a1fd65168c2f511"
+python -m pip install "compose-env-trace @ git+https://github.com/Santosh0607/compose-env-trace.git@d40cc329fb20ee8c70975d8f17aa3cd2205c4ce3"
 compose-env-trace --help
 ```
 
