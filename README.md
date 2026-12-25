@@ -2,11 +2,22 @@
 
 **Why is my variable empty when I set it in an env file?** This offline CLI identifies the winning and overridden file lines for one variable in one Compose service. It displays names, source positions, precedence, and empty/nonempty state, never the assigned strings. No Docker, Docker socket, third-party dependencies, environment discovery, network, or project changes.
 
-**What changed in 0.2.0:** This source checkout traces bounded `${KEY-word}` and `${KEY:-word}` expressions. Use the single-file download or pinned source install below. This is a source version, not a PyPI release.
+**New in this source checkout (0.3.0):** Explain a connection string containing one embedded variable without printing the connection string. If the password is missing or blank, the URI can still be nonempty. The tracer distinguishes the two. The older pinned downloads below remain at 0.2.0 and do **not** support embedded variables.
+
+## Is the password missing, even though the connection string is nonempty?
+
+From this checkout, run:
+
+```sh
+python3 compose_env_trace.py examples/connection.yaml web DATABASE_URL
+python3 compose_env_trace.py examples/connection.yaml web DATABASE_URL --input examples/blank-password.env --json
+```
+
+The example contains `DATABASE_URL: "postgresql://demo:${DATABASE_PASSWORD}@db/app"`. The first call reports a missing interpolation segment; the second reports `input[1]:2` with state `empty`. Both report the overall setting as `nonempty` because of the fixed text. This does **not** validate a password, a URL, a database connection, or credentials. Neither segment text nor the referenced variable name is printed. JSON adds `winner.kind: "composite"` and `interpolation.literal_text_present: true` for this supported case; `interpolation.status` and `interpolation.from` still describe the segment, not the whole string.
 
 ## Try one file without Git, pip or a GitHub account
 
-With Python 3.10 or later, save [`compose_env_trace.py` (0.2.0)](https://raw.githubusercontent.com/Santosh0607/compose-env-trace/d40cc329fb20ee8c70975d8f17aa3cd2205c4ce3/compose_env_trace.py) in a new folder. If your browser displays the source, use **Save As** and keep the `.py` extension. If you redistribute it, include the [MIT license and copyright notice](https://raw.githubusercontent.com/Santosh0607/compose-env-trace/d40cc329fb20ee8c70975d8f17aa3cd2205c4ce3/LICENSE).
+For the previous 0.2.0 default-expression examples, with Python 3.10 or later, save [`compose_env_trace.py` (0.2.0)](https://raw.githubusercontent.com/Santosh0607/compose-env-trace/d40cc329fb20ee8c70975d8f17aa3cd2205c4ce3/compose_env_trace.py) in a new folder. If your browser displays the source, use **Save As** and keep the `.py` extension. If you redistribute it, include the [MIT license and copyright notice](https://raw.githubusercontent.com/Santosh0607/compose-env-trace/d40cc329fb20ee8c70975d8f17aa3cd2205c4ce3/LICENSE).
 
 In that folder, verify the file **before** running it. This check exits with `Checksum mismatch` if the bytes differ:
 
@@ -100,7 +111,7 @@ Exit 0 = supported case explained (including missing). Exit 2 = malformed invoca
 ## Exactly what is recognized in this MVP
 
 - One UTF-8 Compose file, one service, at the exact indentation shown. Only `services`, an uncomplicated literal `image` name/tag, optional `env_file` (bare basename or list of bare basenames), and optional mapping-form `environment`. Declared env files must be unique simple basenames. All files must be explicitly supplied separately.
-- Environment values can be a single simple double-quoted literal, or a single `${KEY}`, `${KEY-word}` or `${KEY:-word}` expression, optionally double-quoted. The last two accept only a literal `word`: 0–128 ASCII letters, digits or `_.,/@+-`. No quoting, whitespace, nesting or interpolation is allowed inside that word. `-` uses the fallback only if the input is absent; `:-` also uses it if a supplied input is explicitly empty. Empty literal is `""`. Variable names follow the usual ASCII identifier syntax. Quoted literals permit letters, digits, spaces and `_.,/@:+-`; no escapes or interpolated fragments. Ambiguous YAML identifiers are rejected. A reference to `COMPOSE_PROJECT_NAME` is declined with or without a literal fallback anywhere in the file: Compose [supplies the project name itself](https://docs.docker.com/reference/compose-file/version-and-name/#name-top-level-element), but this tracer does not infer names from paths or CLI options. A literal service variable with that name remains an ordinary container setting.
+- Environment values can be a single simple double-quoted literal, or a single `${KEY}`, `${KEY-word}` or `${KEY:-word}` expression, optionally double-quoted. The last two accept only a literal `word`: 0–128 ASCII letters, digits or `_.,/@+-`. No quoting, whitespace, nesting or interpolation is allowed inside that word. `-` uses the fallback only if the input is absent; `:-` also uses it if a supplied input is explicitly empty. Empty literal is `""`. Variable names follow the usual ASCII identifier syntax. Quoted literals permit letters, digits, spaces and `_.,/@:+-`; no escapes. A double-quoted scalar may also contain one simple `${KEY}` surrounded by fixed text: at least one side must be nonempty, and each side is limited to 128 characters from the quoted-literal alphabet. Unquoted composites, fallback operators inside composites, multiple references and `COMPOSE_*` references in composites are outside the subset. Ambiguous YAML identifiers are rejected. A reference to `COMPOSE_PROJECT_NAME` is declined with or without a literal fallback anywhere in the file: Compose [supplies the project name itself](https://docs.docker.com/reference/compose-file/version-and-name/#name-top-level-element), but this tracer does not infer names from paths or CLI options. A literal service variable with that name remains an ordinary container setting.
 - Input and runtime env files contain `KEY=value`, one per line, with blank lines and whole-line comments permitted. Values may be empty or consist of letters, digits, and `_.,/@:+-`. Spaces, inline comments, quotes, variable expansion, duplicates, exports, and valueless assignments are unsupported. UTF-8 LF/CRLF; limits of 128 KiB per file and 16 files per role group. No Compose control variables in the interpolation inputs.
 - **Not** a YAML validator, dotenv implementation, secrets manager, or live Compose emulator. Multi-service files, overrides/includes/extends, YAML anchors, profiles, image/build/entrypoint defaults, `run -e`, CLI self-configuration, bare environment keys, and advanced interpolation are out of scope. Unsupported syntax in any supplied file fails the whole trace.
 - Output deliberately omits raw lines, assignment strings and full file paths (including on errors). It does show the identifiers you explicitly request and whether values are empty. The provided files are read into local memory; this is not a zero-knowledge tool. Only pass files you intend to read.
@@ -128,6 +139,8 @@ The command generates its own twelve fictional fixtures (there is no option for 
 References: Docker's [effective config](https://docs.docker.com/reference/cli/docker/compose/config/), [interpolation inputs](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/), [runtime precedence](https://docs.docker.com/compose/how-tos/environment-variables/envvars-precedence/), and [ordered service env files](https://docs.docker.com/reference/compose-file/services/#env_file).
 
 To compare literal default expressions and YAML-looking fallback text through the official renderer, run `python3 -B parity_defaults.py` or supply `--standalone /path/to/docker-compose`. It creates only fabricated inputs and does not start containers; failure to find a renderer exits 77, not a pass.
+
+For the quoted single-segment connection-string extension use `python3 -B parity_composites.py --standalone /path/to/docker-compose`. It generates fictional inputs only, compares the renderer’s effective text to synthetic expectations, and checks the tracer’s separate per-source metadata. Raw values are never logged. This is not a general redactor for `docker compose config` output.
 
 ## Context and design
 

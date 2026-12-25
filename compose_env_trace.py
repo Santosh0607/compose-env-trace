@@ -126,6 +126,14 @@ def compose(text):
                     refuse(where, "project-name interpolation is outside the simulation")
                 env[key] = Atom(n, "reference", ref[1], ref[2] or "",
                                 state(ref[3]) if ref[2] else "")
+            elif contents != token and (part := re.fullmatch(
+                    r"([A-Za-z0-9 _.,/@:+-]{0,128})\$\{(" + KEY +
+                    r")\}([A-Za-z0-9 _.,/@:+-]{0,128})", contents)):
+                # The whole string cannot be empty if there is fixed text on
+                # either side. Keep only the name, never those literal pieces.
+                if not (part[1] or part[3]) or part[2].startswith("COMPOSE_"):
+                    refuse(where, "unsupported composed reference")
+                env[key] = Atom(n, "composite", part[2])
             elif contents != token and re.fullmatch(LITERAL, contents):
                 env[key] = Atom(n, "literal", state(contents))
             else:
@@ -178,12 +186,15 @@ def trace(service, key, project, runtime_files, inputs, shell):
     expanded = None
     if key in env:
         item = env[key]
-        if item.kind == "reference":
+        if item.kind in ("reference", "composite"):
             hits = [source[item.detail] for source in sources if item.detail in source]
             winner = hits[-1] if hits else None
             expanded = {"from": winner, "shadowed": list(reversed(hits[:-1])),
                         "status": "resolved" if winner else "missing-input"}
             result = winner["state"] if winner else "empty"
+            if item.kind == "composite":
+                expanded["literal_text_present"] = True
+                result = "nonempty"
             if item.operator:
                 use_default = winner is None or (item.operator == ":-" and result == "empty")
                 expanded["default_used"] = use_default
@@ -209,7 +220,11 @@ def human(report):
         result.append("Overrides: " + loc(row))
     e = report["interpolation"]
     if e:
-        if e.get("default_used"):
+        if e.get("literal_text_present"):
+            origin = loc(e["from"]) if e["from"] else "missing from supplied inputs; substituted empty"
+            result.append("Interpolation segment: " + origin)
+            result.append("Fixed text keeps the overall value nonempty; that does not validate the referenced input.")
+        elif e.get("default_used"):
             reason = loc(e["from"]) if e["from"] else "missing from supplied inputs"
             result.append(f"Interpolation: {reason}; used the inline fallback (value redacted)")
         else:
@@ -218,7 +233,7 @@ def human(report):
         if e.get("default_used") is False and e["from"]["state"] == "empty":
             result[-1] += "; kept the explicit empty input (fallback applies only if missing)"
         result.extend("Interpolation overrides: " + loc(row) for row in e["shadowed"])
-        if not e["from"] and report["shadowed"] and not e.get("default_used"):
+        if not e["from"] and report["shadowed"] and not (e.get("default_used") or e.get("literal_text_present")):
             result.append("If the service env file should win, remove the redundant environment entry.")
     if not report["winner"]:
         result.append("No Compose-level declaration; image defaults and live container are not inspected.")
