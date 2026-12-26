@@ -3,4 +3,4 @@ include test_trace.py test_parity.py test_defaults.py test_composites.py parity_
 include examples/compose.yaml examples/base.env examples/dev.env examples/interpolation.env examples/shell.txt examples/connection.yaml examples/blank-password.env
 include TEST-RESULTS.txt PARITY-RESULTS.txt
 
-include CONTRIBUTING.md LICENSE
+include CONTRIBUTING.md LICENSE docs/nonempty-fallback.md

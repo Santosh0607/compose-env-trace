@@ -2,19 +2,21 @@
 import importlib.metadata as metadata
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tarfile
 import tempfile
+from urllib.parse import unquote, urlsplit
 import zipfile
 
 BASE = Path(__file__).resolve().parent
 VERSION = "0.3.0"
 MODULE = "compose_env_trace.py"
 EXAMPLES = ["compose.yaml", "base.env", "dev.env", "interpolation.env", "shell.txt", "connection.yaml", "blank-password.env"]
-SOURCES = [MODULE, "pyproject.toml", "README.md", "MANIFEST.in", "LICENSE", "CONTRIBUTING.md", "test_trace.py",
+SOURCES = [MODULE, "pyproject.toml", "README.md", "MANIFEST.in", "LICENSE", "CONTRIBUTING.md", "docs/nonempty-fallback.md", "test_trace.py",
            "test_parity.py", "test_defaults.py", "test_composites.py", "parity_composites.py", "parity.py", "parity_defaults.py", "verify_install.py", "TEST-RESULTS.txt",
            "PARITY-RESULTS.txt"] + ["examples/" + n for n in EXAMPLES]
 ARTIFACTS = {"PKG-INFO", "setup.cfg", *{"compose_env_trace.egg-info/" + n for n in
@@ -65,6 +67,13 @@ def verify(out):
                 if name in members: raise ValueError("duplicate sdist member")
                 members[name] = pkg.extractfile(m).read()
             require(set(members) == set(SOURCES) | ARTIFACTS,"sdist contains only reviewed sources, fixtures and declared metadata")
+            require(all(members[name] == (BASE/name).read_bytes() for name in SOURCES),
+                    "sdist reviewed source and documentation bytes match the checkout")
+            # README uses simple inline links; local files in those links must ship too.
+            links = re.findall(r"\[[^\]\n]+\]\(([^)\s]+)\)", members["README.md"].decode("utf-8"))
+            local_paths = {unquote(u.path) for link in links for u in [urlsplit(link)]
+                           if not u.scheme and not u.netloc and u.path and not u.path.startswith("/")}
+            require(local_paths <= members.keys(), "all relative README file links resolve inside the sdist")
             require(all(marker.encode() not in data for data in members.values()),"synthetic decoy strings excluded from sdist")
             for name,data in members.items():
                 dest=restore/name
