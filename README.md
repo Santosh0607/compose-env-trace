@@ -1,10 +1,10 @@
 # Compose Env Trace
 
-**Why is my variable empty when I set it in an env file?** This offline CLI identifies the winning and overridden file lines for one variable in one Compose service. It displays names, source positions, precedence, and empty/nonempty state, never the assigned strings. No Docker, Docker socket, third-party dependencies, environment discovery, network, or project changes.
+A variable can end up empty in Compose even when a service env file defines it. Compose Env Trace shows which supplied definition wins for one variable in one service, which definitions it overrides, and whether the result is empty. It reports variable names and source lines, not assigned values. It works offline without Docker, a Docker socket, or third-party dependencies. It does not discover environment files or change your project.
 
-**New in this source checkout (0.3.0):** Explain a connection string containing one embedded variable without printing the connection string. If the password is missing or blank, the URI can still be nonempty. The tracer distinguishes the two. The downloads below pin the same 0.3.0 source, not a PyPI release.
+Version 0.3.0 also handles a single embedded variable, such as a password in a connection string. The whole string can be nonempty even if the password is missing or blank. The example below shows how to tell those cases apart without printing the string. The downloads are pinned to the same 0.3.0 source, not a PyPI release.
 
-## Is the password missing, even though the connection string is nonempty?
+## Try a connection string
 
 With Python 3.10 or later, [download the pinned 0.3.0 source ZIP](https://github.com/Santosh0607/compose-env-trace/archive/9bd8e9ef2b194cb4a8a742649f8688f71428bfc6.zip), extract it, and open a terminal in the extracted folder containing `compose_env_trace.py`. No Git, GitHub account, pip install, or Docker daemon is needed. Run:
 
@@ -82,7 +82,7 @@ An unquoted `env_file: true` or `env_file: 123` is not a filename in Docker Comp
 
 When an environment value refers to `${COMPOSE_PROJECT_NAME}`, the CLI exits with status 2 instead of reporting an empty value. Compose can supply that name from the project directory or its own options; this offline tool does not guess it. Literal assignments to a container variable named `COMPOSE_PROJECT_NAME` still work. No input format or runtime dependency changed.
 
-## What the example explains
+## Why the env file loses
 
 Expected output:
 
@@ -102,13 +102,17 @@ Both files define MODE. The winning YAML entry says to look up MODE *during Comp
 3. Replace `MODE` in the command with `COLOR`: there is no YAML override, so the most recent runtime file wins. Use `NOT_DECLARED` instead to see that the Compose file did not set the variable. That does **not** rule out a default in the image.
 4. Add `--json` for machine-readable output. Input-role numbers are one-based, matching argument order. `compose` is the explicit YAML file.
 
-## Inputs are explicit by design
+## Which files to pass
 
-`--runtime FILE`: provide each service env file in its declared order. Its basename must match the Compose entry; the actual path must be supplied by the caller. The tool never opens paths discovered in the YAML. `--input FILE`: repeat to simulate explicitly supplied interpolation env files in order. `--shell-snapshot FILE`: highest priority, deliberately supplied by you in the same simple format. None of these are inferred from the working directory, the host environment, a running container, or Compose defaults. For example, a real shell setting will **not** take effect unless included in your snapshot. Prefer invented values with the same empty/nonempty state when sharing reproductions.
+- `--runtime FILE`: pass each service env file in the order declared in the Compose file. The basename must match the entry, but you supply the actual path. The tool never opens paths found in the YAML.
+- `--input FILE`: repeat this flag to simulate explicitly supplied interpolation env files in order.
+- `--shell-snapshot FILE`: pass a shell environment snapshot in the same simple format. This has the highest priority.
+
+The tool does not infer these inputs from the working directory, host environment, a running container, or Compose defaults. A real shell variable will **not** take effect here unless you include it in the snapshot. When sharing reproductions, use invented values with the same empty/nonempty state.
 
 Exit 0 = supported case explained (including missing). Exit 2 = malformed invocation, unreadable input, or unsupported syntax; no speculative answer. An override is not necessarily a bug. Do not remove deliberate overrides.
 
-## Exactly what is recognized in this MVP
+## Supported syntax and limits
 
 - One UTF-8 Compose file, one service, at the exact indentation shown. Only `services`, an uncomplicated literal `image` name/tag, optional `env_file` (bare basename or list of bare basenames), and optional mapping-form `environment`. Declared env files must be unique simple basenames. All files must be explicitly supplied separately.
 - Environment values can be a single simple double-quoted literal, or a single `${KEY}`, `${KEY-word}` or `${KEY:-word}` expression, optionally double-quoted. The last two accept only a literal `word`: 0–128 ASCII letters, digits or `_.,/@+-`. No quoting, whitespace, nesting or interpolation is allowed inside that word. `-` uses the fallback only if the input is absent; `:-` also uses it if a supplied input is explicitly empty. Empty literal is `""`. Variable names follow the usual ASCII identifier syntax. Quoted literals permit letters, digits, spaces and `_.,/@:+-`; no escapes. A double-quoted scalar may also contain one simple `${KEY}` surrounded by fixed text: at least one side must be nonempty, and each side is limited to 128 characters from the quoted-literal alphabet. Unquoted composites, fallback operators inside composites, multiple references and `COMPOSE_*` references in composites are outside the subset. Ambiguous YAML identifiers are rejected. A reference to `COMPOSE_PROJECT_NAME` is declined with or without a literal fallback anywhere in the file: Compose [supplies the project name itself](https://docs.docker.com/reference/compose-file/version-and-name/#name-top-level-element), but this tracer does not infer names from paths or CLI options. A reference to `PWD` is also declined, whether used alone, with a fallback, or in a composed value, even if explicitly supplied. The [tested Compose v2.39.4 CLI sets `PWD` from its working directory](https://github.com/docker/compose/blob/v2.39.4/cmd/compose/compose.go); the tracer does not infer that directory. Literal service variables named `COMPOSE_PROJECT_NAME` or `PWD` remain ordinary container settings.
@@ -144,7 +148,9 @@ For the quoted single-segment connection-string extension use `python3 -B parity
 
 ## Context and design
 
-[The user report that illustrates the problem](https://www.reddit.com/r/docker/comments/1rtlkp7/how_to_properly_use_the_env_file_directive/) and the Docker docs on [interpolation](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/), [precedence](https://docs.docker.com/compose/how-tos/environment-variables/envvars-precedence/), and [config](https://docs.docker.com/reference/cli/docker/compose/config/) motivated this original implementation. The design preserves source and state in two separate stages: Compose interpolation and runtime overrides. It does not copy Compose's implementation. The parser, synthetic examples, and tests are an original, AI-assisted implementation. The Compose specification, project names, linked report and external tool belong to their respective projects; neither Docker binaries nor third-party source are bundled. This is independent software, not a Docker product.
+The idea came from [this Docker user report](https://www.reddit.com/r/docker/comments/1rtlkp7/how_to_properly_use_the_env_file_directive/) and the Docker docs on [interpolation](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/), [precedence](https://docs.docker.com/compose/how-tos/environment-variables/envvars-precedence/), and [config](https://docs.docker.com/reference/cli/docker/compose/config/). The tool keeps track of each source and its empty/nonempty state in two separate stages: Compose interpolation and runtime overrides.
+
+The parser, synthetic examples, and tests are an original, AI-assisted implementation, not a copy of Compose's code. The Compose specification, project names, linked report and external tool belong to their respective projects. No Docker binaries or third-party source are bundled. This is independent software, not a Docker product.
 
 
 ## Development and licensing
