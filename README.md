@@ -2,11 +2,11 @@
 
 **Why is my variable empty when I set it in an env file?** This offline CLI identifies the winning and overridden file lines for one variable in one Compose service. It displays names, source positions, precedence, and empty/nonempty state, never the assigned strings. No Docker, Docker socket, third-party dependencies, environment discovery, network, or project changes.
 
-**New in this source checkout (0.3.0):** Explain a connection string containing one embedded variable without printing the connection string. If the password is missing or blank, the URI can still be nonempty. The tracer distinguishes the two. The older pinned downloads below remain at 0.2.0 and do **not** support embedded variables.
+**New in this source checkout (0.3.0):** Explain a connection string containing one embedded variable without printing the connection string. If the password is missing or blank, the URI can still be nonempty. The tracer distinguishes the two. The downloads below pin the same 0.3.0 source, not a PyPI release.
 
 ## Is the password missing, even though the connection string is nonempty?
 
-From this checkout, run:
+With Python 3.10 or later, [download the pinned 0.3.0 source ZIP](https://github.com/Santosh0607/compose-env-trace/archive/9bd8e9ef2b194cb4a8a742649f8688f71428bfc6.zip), extract it, and open a terminal in the extracted folder containing `compose_env_trace.py`. No Git, GitHub account, pip install, or Docker daemon is needed. Run:
 
 ```sh
 python3 compose_env_trace.py examples/connection.yaml web DATABASE_URL
@@ -17,12 +17,12 @@ The example contains `DATABASE_URL: "postgresql://demo:${DATABASE_PASSWORD}@db/a
 
 ## Try one file without Git, pip or a GitHub account
 
-For the previous 0.2.0 default-expression examples, with Python 3.10 or later, save [`compose_env_trace.py` (0.2.0)](https://raw.githubusercontent.com/Santosh0607/compose-env-trace/d40cc329fb20ee8c70975d8f17aa3cd2205c4ce3/compose_env_trace.py) in a new folder. If your browser displays the source, use **Save As** and keep the `.py` extension. If you redistribute it, include the [MIT license and copyright notice](https://raw.githubusercontent.com/Santosh0607/compose-env-trace/d40cc329fb20ee8c70975d8f17aa3cd2205c4ce3/LICENSE).
+With Python 3.10 or later, save [`compose_env_trace.py` (0.3.0)](https://raw.githubusercontent.com/Santosh0607/compose-env-trace/9bd8e9ef2b194cb4a8a742649f8688f71428bfc6/compose_env_trace.py) in a new folder. If your browser displays the source, use **Save As** and keep the `.py` extension. If you redistribute it, include the [MIT license and copyright notice](https://raw.githubusercontent.com/Santosh0607/compose-env-trace/9bd8e9ef2b194cb4a8a742649f8688f71428bfc6/LICENSE).
 
 In that folder, verify the file **before** running it. This check exits with `Checksum mismatch` if the bytes differ:
 
 ```sh
-python3 -c "import hashlib, pathlib, sys; h = hashlib.sha256(pathlib.Path('compose_env_trace.py').read_bytes()).hexdigest(); sys.exit(0 if h == '9d6ea9c8f04e16b4d4439972d3bb3d382022ef964da5b2d7b9079a0c5bc08065' else 'Checksum mismatch')"
+python3 -c "import hashlib, pathlib, sys; h = hashlib.sha256(pathlib.Path('compose_env_trace.py').read_bytes()).hexdigest(); sys.exit(0 if h == '7dc965ada77f5ac5f9a345dc0bac69897ebd9a10d02f9202b74568ef8f706f71' else 'Checksum mismatch')"
 ```
 
 If it succeeds, run `python3 compose_env_trace.py --help`. To see what the default operators do, create these two small files in your new folder:
@@ -63,10 +63,10 @@ To install the console command from that checkout, activate a virtual environmen
 
 ### Install from a pinned public Git commit
 
-Alternatively, with Python 3.10 or later, Git, and an active virtual environment, install the exact v0.2.0 source commit without cloning manually or signing in to GitHub:
+Alternatively, with Python 3.10 or later, Git, and an active virtual environment, install the exact 0.3.0 source commit without cloning manually or signing in to GitHub:
 
 ```sh
-python -m pip install "compose-env-trace @ git+https://github.com/Santosh0607/compose-env-trace.git@d40cc329fb20ee8c70975d8f17aa3cd2205c4ce3"
+python -m pip install "compose-env-trace @ git+https://github.com/Santosh0607/compose-env-trace.git@9bd8e9ef2b194cb4a8a742649f8688f71428bfc6"
 compose-env-trace --help
 ```
 
