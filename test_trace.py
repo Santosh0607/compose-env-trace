@@ -96,6 +96,28 @@ class Trace(unittest.TestCase):
             with self.subTest(s=s), self.assertRaises(t.Declined):
                 run(inputs=[s])
 
+    def test_working_directory_interpolation_is_not_guessed(self):
+        # Compose can derive PWD independently of supplied env-file variables.
+        # A blank snapshot is not proof PWD is empty in the Compose model.
+        for scalar in ('${PWD}', '"${PWD}"', '${PWD-FAKE_FALLBACK}',
+                       '"${PWD:-FAKE_FALLBACK}"', '"prefix${PWD}"', '"${PWD}/child"'):
+            project = ("services:\n  web:\n    image: busybox\n    environment:\n"
+                       "      RESULT: " + scalar + "\n      OTHER: \"literal\"\n")
+            for inputs, shell in (([], None), (["PWD="], None), (["PWD=" + CANARY], None),
+                                  ([], "PWD="), ([], "PWD=" + CANARY)):
+                for key in ("RESULT", "OTHER"):
+                    with self.subTest(scalar=scalar, key=key), self.assertRaisesRegex(
+                            t.Declined, "^compose:5: working-directory interpolation is outside the simulation$"):
+                        run(key=key, project=project, files=[], inputs=inputs, shell=shell)
+
+    def test_literal_pwd_and_ordinary_reference_still_work(self):
+        project = ("services:\n  web:\n    image: busybox\n    environment:\n"
+                   '      PWD: "container-only"\n      RESULT: "${MODE}"\n')
+        for key in ("PWD", "RESULT"):
+            report = run(key=key, project=project, files=[], inputs=["PWD=" + CANARY, "MODE=demo"])
+            self.assertEqual(report["result"], "nonempty")
+            self.assertNotIn(CANARY, repr(report))
+
     def test_more_than_one_byte_state_never_saved(self):
         r = run(inputs=["MODE=" + CANARY],shell="MODE=" + CANARY)
         self.assertNotIn(CANARY, repr(r))
@@ -213,6 +235,20 @@ class CLI(unittest.TestCase):
                 self.assertNotIn("container-only", p.stdout + p.stderr)
                 if key == "GROUP":
                     self.assertEqual(report["interpolation"]["status"], "missing-input")
+
+    def test_working_directory_reference_cli_declines_without_a_trace(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / ("compose_" + CANARY + ".yaml")
+            snapshot = Path(tmp) / ("snapshot_" + CANARY)
+            for scalar in ('${PWD}', '"${PWD:-' + CANARY + '}"', '"' + CANARY + '${PWD}"'):
+                project.write_text("services:\n  web:\n    image: busybox\n    environment:\n"
+                                   "      RESULT: " + scalar + "\n")
+                for supplied in ("", CANARY):
+                    snapshot.write_text("PWD=" + supplied + "\n")
+                    for fmt in ([], ["--json"]):
+                        p = self.invoke([project, "web", "RESULT", "--shell-snapshot", snapshot, *fmt])
+                        self.assertEqual((p.returncode, p.stdout), (2, ""))
+                        self.assertEqual(p.stderr, "Cannot trace: compose:5: working-directory interpolation is outside the simulation.\n")
 
     def test_control_inputs_and_unsupported_image_rejected(self):
         for name in ["COMPOSE_FILE", "COMPOSE_ENV_FILES", "COMPOSE_PROFILES"]:

@@ -124,6 +124,9 @@ def compose(text):
                 # explicit env file. Do not guess it or treat it as missing.
                 if ref[1] == "COMPOSE_PROJECT_NAME":
                     refuse(where, "project-name interpolation is outside the simulation")
+                # Compose v2.39.4 derives PWD from its working directory.
+                if ref[1] == "PWD":
+                    refuse(where, "working-directory interpolation is outside the simulation")
                 env[key] = Atom(n, "reference", ref[1], ref[2] or "",
                                 state(ref[3]) if ref[2] else "")
             elif contents != token and (part := re.fullmatch(
@@ -133,6 +136,8 @@ def compose(text):
                 # either side. Keep only the name, never those literal pieces.
                 if not (part[1] or part[3]) or part[2].startswith("COMPOSE_"):
                     refuse(where, "unsupported composed reference")
+                if part[2] == "PWD":
+                    refuse(where, "working-directory interpolation is outside the simulation")
                 env[key] = Atom(n, "composite", part[2])
             elif contents != token and re.fullmatch(LITERAL, contents):
                 env[key] = Atom(n, "literal", state(contents))
