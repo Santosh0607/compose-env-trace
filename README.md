@@ -97,6 +97,8 @@ If the service env file should win, remove the redundant environment entry.
 
 Both files define MODE. The winning YAML entry says to look up MODE *during Compose interpolation*. Service env files are not interpolation inputs. With no explicit interpolation source in this simulation, the YAML entry substitutes an empty string and overrides both runtime file definitions.
 
+A fallback can hide a similar problem even when the result is nonempty: [Diagnose a wrong concurrency setting](docs/nonempty-fallback.md).
+
 1. Append `--input examples/interpolation.env` to try a **defined but empty** interpolation input. The result is still empty, but you now see its origin.
 2. Append `--shell-snapshot examples/shell.txt` as well. The simulated shell entry wins, and the now-overridden interpolation source is reported.
 3. Replace `MODE` in the command with `COLOR`: there is no YAML override, so the most recent runtime file wins. Use `NOT_DECLARED` instead to see that the Compose file did not set the variable. That does **not** rule out a default in the image.
