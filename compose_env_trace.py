@@ -63,8 +63,14 @@ def state(value):
 
 
 def file_token(s, where):
+    # Recognize paired quotes around a literal basename, not YAML escapes.
+    quoted = len(s) >= 2 and s[0] in {"'", '"'} and s[-1] == s[0]
+    if quoted:
+        s = s[1:-1]
     if not re.fullmatch(FILE, s) or s in {".", ".."}:
         refuse(where, "only simple service env filenames supported")
+    if quoted:
+        return s  # Quoted digits and booleans are strings, not YAML typed nodes.
     # These unquoted spellings can be parsed as non-string YAML nodes.
     # Work only inside the bounded FILE alphabet; this is not a YAML resolver.
     word = s in {"true", "True", "TRUE", "false", "False", "FALSE",

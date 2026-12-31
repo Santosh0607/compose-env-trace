@@ -277,6 +277,34 @@ class CLI(unittest.TestCase):
                     r = run(project=project, files=[(name, "MODE=" + CANARY)])
                     self.assertEqual(r["winner"], {"source":"runtime[1]", "line":1, "state":"nonempty"})
 
+    def test_quoted_env_file_basenames(self):
+        # Docker documents env_file: "webapp.env"; quotes make typed scalars strings.
+        for name in ("webapp.env", ".env", "true", "123"):
+            for quote in ('"', "'"):
+                token = quote + name + quote
+                for clause in (" " + token, "\n      - " + token):
+                    project = "services:\n  web:\n    image: busybox\n    env_file:" + clause
+                    with self.subTest(name=name, clause=clause):
+                        r = run(project=project, files=[(name, "MODE=" + CANARY)])
+                        self.assertEqual(r["winner"], {"source":"runtime[1]", "line":1, "state":"nonempty"})
+
+    def test_quote_spelling_does_not_change_runtime_order_or_make_a_second_file(self):
+        project = C.replace("- base.env", '- "base.env"').replace("- dev.env", "- 'dev.env'")
+        self.assertEqual(run(project=project), run())
+        with self.assertRaisesRegex(t.Declined, "duplicate or excessive"):
+            run(project=project.replace("dev.env", "base.env"))
+        with self.assertRaisesRegex(t.Declined, "declared basename order"):
+            run(project=project, files=FILES[::-1])
+
+    def test_quoted_env_file_subset_rejects_nonliteral_or_nonbasename(self):
+        for token in ('""', "''", '".."', '"."', '"./webapp.env"', "'etc/base.env'",
+                      '"a b"', r'"x\ny"', '"$MODE"', "'\x24{MODE}'", '"bad', "bad'",
+                      '"a\'', "'a\"", "'a''b'", '"a" # comment', '"' + "a"*121 + '"'):
+            project = "services:\n  web:\n    image: busybox\n    env_file: " + token
+            with self.subTest(token=token), self.assertRaisesRegex(
+                    t.Declined, "^compose:4: only simple service env filenames supported$"):
+                run(project=project, files=[])
+
     def test_typed_env_file_cli_declines_without_a_trace(self):
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp) / CANARY
